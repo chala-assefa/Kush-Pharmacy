@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Kush Pharmacy — Admin Control</title>
+  <style>
+    :root { --primary:#0d9488; --bg:#f1f5f9; --card:#ffffff; --text:#0f172a; --muted:#64748b; --danger:#dc2626; --warn:#d97706; --border:#e2e8f0; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); }
+    header { background:#0f172a; color:#fff; padding:14px 18px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+    header h1 { margin:0; font-size:1.15rem; }
+    .nav-btn { background:#fff; color:#0f172a; text-decoration:none; padding:7px 12px; border-radius:8px; font-weight:600; font-size:0.85rem; }
+    .wrap { max-width:1280px; margin:16px auto; padding:0 12px; }
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+    @media (max-width:768px) { .stats { grid-template-columns:repeat(2,1fr); } }
+    .stat-card { background:var(--card); padding:14px; border-radius:12px; border:1px solid var(--border); }
+    .stat-card .lbl { font-size:0.8rem; color:var(--muted); }
+    .stat-card .val { font-size:1.3rem; font-weight:800; margin-top:4px; color:#0f766e; }
+    .grid { display:grid; grid-template-columns:1fr 1.4fr; gap:16px; margin-bottom:16px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border-radius:12px; padding:16px; border:1px solid var(--border); margin-bottom:16px; }
+    h2 { margin:0 0 12px; font-size:1.05rem; }
+    input { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; font-size:0.92rem; }
+    button { padding:9px 13px; border:none; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.88rem; }
+    .btn-primary { background:var(--primary); color:#fff; width:100%; }
+    .btn-sm { padding:5px 9px; font-size:0.78rem; }
+    .btn-danger { background:#fee2e2; color:var(--danger); }
+    .btn-light { background:#e2e8f0; color:#0f172a; }
+    table { width:100%; border-collapse:collapse; font-size:0.86rem; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--border); }
+    th { background:#f8fafc; color:var(--muted); }
+    .tag-low { background:#fef3c7; color:var(--warn); padding:2px 6px; border-radius:5px; font-size:0.72rem; font-weight:700; }
+    .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,0.8); display:flex; align-items:center; justify-content:center; padding:16px; z-index:50; }
+    .modal { background:#fff; border-radius:14px; padding:20px; width:100%; max-width:380px; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+
+<div id="adminLock" class="modal-bg">
+  <div class="modal">
+    <h2>Admin Access Only</h2>
+    <p style="color:var(--muted);font-size:0.88rem;">Enter Admin PIN to manage inventory & inspect sales (default: 1234)</p>
+    <input type="password" id="adminPinInput" inputmode="numeric" placeholder="Admin PIN" onkeydown="if(event.key==='Enter') unlockAdmin()" />
+    <p id="lockErr" style="color:var(--danger);font-size:0.84rem;"></p>
+    <button class="btn-primary" onclick="unlockAdmin()">Unlock Admin Panel</button>
+  </div>
+</div>
+
+<header>
+  <h1>Kush Pharmacy — Admin Control & Daily Sales</h1>
+  <a href="/assistant" class="nav-btn">← Assistant Terminal</a>
+</header>
+
+<div class="wrap">
+  <div class="stats">
+    <div class="stat-card"><div class="lbl">Today's Money Sold</div><div class="val"><span id="stTodaySold">0.00</span> ETB</div></div>
+    <div class="stat-card"><div class="lbl">Today's Transactions</div><div class="val" id="stTodayTx">0</div></div>
+    <div class="stat-card"><div class="lbl">Medicines in Catalog</div><div class="val" id="stCatalog">0</div></div>
+    <div class="stat-card"><div class="lbl">Low Stock Alerts</div><div class="val" style="color:var(--warn);" id="stLow">0</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Add or Restock Medicine</h2>
+      <input type="text" id="mName" placeholder="Medicine Name (e.g. Amoxicillin 500mg)" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input type="text" id="mCat" placeholder="Category (Antibiotic)" />
+        <input type="text" id="mBatch" placeholder="Batch / Barcode #" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input type="date" id="mExp" title="Expiry Date" />
+        <input type="number" id="mLow" value="10" placeholder="Low Stock Alert" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input type="number" step="0.01" id="mPrice" placeholder="Unit Price (ETB)" />
+        <input type="number" id="mStock" placeholder="Quantity to Add" />
+      </div>
+      <button class="btn-primary" onclick="addMedicine()">Add / Restock Medicine</button>
+    </div>
+
+    <div class="card">
+      <h2>Manage Medicines</h2>
+      <div style="overflow-x:auto;max-height:360px;">
+        <table>
+          <thead><tr><th>Medicine</th><th>Batch / Expiry</th><th>Price (ETB)</th><th>Stock</th><th>Actions</th></tr></thead>
+          <tbody id="adminMedBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Money Sold Each Day</h2>
+      <table>
+        <thead><tr><th>Date</th><th>Sales</th><th>Total Sold (ETB)</th></tr></thead>
+        <tbody id="dailyBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>All Recorded Transactions</h2>
+      <div style="overflow-x:auto;max-height:320px;">
+        <table>
+          <thead><tr><th>Receipt</th><th>Date</th><th>Assistant</th><th>Method / Ref</th><th>Total (ETB)</th></tr></thead>
+          <tbody id="allTxBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let adminPin = sessionStorage.getItem('kush_admin_pin') || '';
+
+async function unlockAdmin() {
+  const pin = document.getElementById('adminPinInput').value.trim();
+  const res = await fetch('/api/admin/verify-pin', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({pin})
+  });
+  if (!res.ok) { document.getElementById('lockErr').textContent = 'Invalid Admin PIN'; return; }
+  adminPin = pin;
+  sessionStorage.setItem('kush_admin_pin', pin);
+  document.getElementById('adminLock').classList.add('hidden');
+  loadDashboard();
+}
+
+function headers() {
+  return {'Content-Type': 'application/json', 'X-Admin-Pin': adminPin, 'X-Staff-Pin': adminPin};
+}
+
+async function loadDashboard() {
+  const [medRes, sumRes, txRes] = await Promise.all([
+    fetch('/api/medicines', {headers: headers()}),
+    fetch('/api/daily-summary', {headers: headers()}),
+    fetch('/api/transactions?limit=100', {headers: headers()})
+  ]);
+  if (medRes.status === 401) { document.getElementById('adminLock').classList.remove('hidden'); return; }
+
+  const meds = await medRes.json();
+  const sum = await sumRes.json();
+  const txs = await txRes.json();
+
+  document.getElementById('stTodaySold').textContent = sum.today_total_etb.toFixed(2);
+  document.getElementById('stTodayTx').textContent = sum.today_transactions;
+  document.getElementById('stCatalog').textContent = meds.length;
+  document.getElementById('stLow').textContent = meds.filter(m => m.stock <= m.low_stock_threshold).length;
+
+  document.getElementById('adminMedBody').innerHTML = meds.map(m => `<tr>
+    <td><strong>${m.name}</strong><br><small style="color:var(--muted);">${m.category}</small></td>
+    <td>${m.batch_number || '-'}<br><small>${m.expiry_date || '-'}</small></td>
+    <td>${m.price.toFixed(2)}</td>
+    <td>${m.stock} ${m.stock <= m.low_stock_threshold ? '<span class="tag-low">LOW</span>' : ''}</td>
+    <td>
+      <button class="btn-light btn-sm" onclick="adjustStock(${m.id},1)">+1</button>
+      <button class="btn-light btn-sm" onclick="adjustStock(${m.id},-1)">-1</button>
+      <button class="btn-danger btn-sm" onclick="deleteMed(${m.id})">Delete</button>
+    </td>
+  </tr>`).join('');
+
+  document.getElementById('dailyBody').innerHTML = sum.daily_breakdown.map(d => `<tr>
+    <td>${d.sale_date}</td><td>${d.transaction_count}</td><td><strong>${d.total_sold.toFixed(2)}</strong></td>
+  </tr>`).join('');
+
+  document.getElementById('allTxBody').innerHTML = txs.map(t => `<tr>
+    <td><strong>${t.receipt_number}</strong></td>
+    <td>${t.sale_date}</td>
+    <td>${t.assistant_name}</td>
+    <td>${t.payment_method}${t.transaction_ref ? ' ('+t.transaction_ref+')' : ''}</td>
+    <td><strong>${t.total_amount.toFixed(2)}</strong></td>
+  </tr>`).join('');
+}
+
+async function addMedicine() {
+  const payload = {
+    name: document.getElementById('mName').value,
+    category: document.getElementById('mCat').value || 'General',
+    batch_number: document.getElementById('mBatch').value,
+    expiry_date: document.getElementById('mExp').value,
+    low_stock_threshold: parseInt(document.getElementById('mLow').value) || 10,
+    price: parseFloat(document.getElementById('mPrice').value),
+    stock: parseInt(document.getElementById('mStock').value)
+  };
+  if (!payload.name || !payload.price || isNaN(payload.stock)) return alert('Fill Name, Price, and Quantity.');
+  const res = await fetch('/api/admin/medicines', {method: 'POST', headers: headers(), body: JSON.stringify(payload)});
+  if (!res.ok) return alert('Failed to add medicine');
+  ['mName','mCat','mBatch','mExp','mPrice','mStock'].forEach(id => document.getElementById(id).value = '');
+  loadDashboard();
+}
+
+async function adjustStock(id, delta) {
+  await fetch('/api/admin/medicines/' + id, {method: 'PATCH', headers: headers(), body: JSON.stringify({stock_delta: delta})});
+  loadDashboard();
+}
+
+async function deleteMed(id) {
+  if (!confirm('Remove this medicine?')) return;
+  await fetch('/api/admin/medicines/' + id, {method: 'DELETE', headers: headers()});
+  loadDashboard();
+}
+
+if (adminPin) { document.getElementById('adminLock').classList.add('hidden'); loadDashboard(); }
+</script>
+</body>
+</html>

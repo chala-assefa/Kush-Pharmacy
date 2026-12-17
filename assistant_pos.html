@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Kush Pharmacy — Assistant Terminal</title>
+  <style>
+    :root { --primary:#0d9488; --primary-dark:#0f766e; --bg:#f1f5f9; --card:#ffffff; --text:#0f172a; --muted:#64748b; --danger:#dc2626; --warn:#d97706; --border:#e2e8f0; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); }
+    header { background:linear-gradient(135deg,#0f172a,#0f766e); color:#fff; padding:14px 18px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+    header h1 { margin:0; font-size:1.15rem; }
+    .badge { background:rgba(255,255,255,0.16); padding:6px 12px; border-radius:999px; font-weight:600; font-size:0.88rem; }
+    .nav-btn { background:#fff; color:#0f172a; text-decoration:none; padding:7px 12px; border-radius:8px; font-weight:600; font-size:0.85rem; border:none; cursor:pointer; }
+    .container { max-width:1280px; margin:16px auto; padding:0 12px; display:grid; grid-template-columns:1.25fr 1fr; gap:16px; }
+    @media (max-width:860px) { .container { grid-template-columns:1fr; } }
+    .card { background:var(--card); border-radius:12px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,0.06); border:1px solid var(--border); }
+    h2 { margin:0 0 12px; font-size:1.05rem; display:flex; justify-content:space-between; align-items:center; }
+    .search-bar { display:flex; gap:8px; margin-bottom:12px; }
+    input, select { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-size:0.95rem; }
+    button { padding:10px 14px; border:none; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.9rem; }
+    .btn-primary { background:var(--primary); color:#fff; }
+    .btn-primary:hover { background:var(--primary-dark); }
+    .btn-dark { background:#1e293b; color:#fff; }
+    .btn-light { background:#e2e8f0; color:#0f172a; }
+    .btn-danger { background:#fee2e2; color:var(--danger); padding:6px 10px; }
+    table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+    th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:600; background:#f8fafc; }
+    .tag { display:inline-block; padding:2px 7px; border-radius:6px; font-size:0.75rem; font-weight:700; }
+    .tag-low { background:#fef3c7; color:var(--warn); }
+    .tag-exp { background:#fee2e2; color:var(--danger); }
+    .quick-cash { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+    .quick-cash button { background:#f1f5f9; color:#0f172a; padding:6px 10px; font-size:0.82rem; border:1px solid var(--border); }
+    .summary-box { background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px; margin:12px 0; }
+    .row-between { display:flex; justify-content:space-between; align-items:center; margin:4px 0; }
+    .total-lg { font-size:1.3rem; font-weight:800; color:var(--primary-dark); }
+    .modal-bg { position:fixed; inset:0; background:rgba(15,23,42,0.75); display:flex; align-items:center; justify-content:center; padding:16px; z-index:50; }
+    .modal { background:#fff; border-radius:14px; padding:20px; width:100%; max-width:400px; }
+    .hidden { display:none !important; }
+    video { width:100%; border-radius:10px; background:#000; max-height:240px; object-fit:cover; }
+    @media print {
+      body * { visibility:hidden; }
+      #receiptArea, #receiptArea * { visibility:visible; }
+      #receiptArea { position:fixed; left:0; top:0; width:100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="pinModal" class="modal-bg">
+  <div class="modal">
+    <h2 style="margin-bottom:6px;">Kush Pharmacy POS</h2>
+    <p style="color:var(--muted);font-size:0.9rem;margin-top:0;">Enter Assistant or Admin PIN to unlock terminal (default: 0000)</p>
+    <input type="password" id="staffPinInput" inputmode="numeric" placeholder="Enter PIN" onkeydown="if(event.key==='Enter') unlockStaff()" />
+    <p id="pinError" style="color:var(--danger);font-size:0.85rem;min-height:18px;"></p>
+    <button class="btn-primary" style="width:100%;" onclick="unlockStaff()">Unlock POS Terminal</button>
+  </div>
+</div>
+
+<div id="scannerModal" class="modal-bg hidden">
+  <div class="modal">
+    <h2>Scan Medicine Barcode</h2>
+    <video id="scannerVideo" playsinline></video>
+    <p id="scanStatus" style="font-size:0.85rem;color:var(--muted);">Point camera at medicine barcode or batch label...</p>
+    <button class="btn-light" style="width:100%;" onclick="stopScanner()">Close Camera</button>
+  </div>
+</div>
+
+<header>
+  <div>
+    <h1>Kush Pharmacy — Assistant Terminal</h1>
+    <div style="font-size:0.8rem;opacity:0.85;">PC & Mobile POS • ETB Currency</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge">Today Sold: <span id="todaySoldBadge">0.00</span> ETB</span>
+    <button id="installBtn" class="nav-btn hidden" onclick="installPWA()">+ Install App</button>
+    <a href="/admin" class="nav-btn">Admin Panel →</a>
+  </div>
+</header>
+
+<div class="container">
+  <div class="card">
+    <h2>
+      <span>Medicines Available</span>
+      <button class="btn-dark" style="padding:6px 10px;font-size:0.8rem;" onclick="startScanner()">📷 Scan Barcode</button>
+    </h2>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search medicine name, category, or barcode..." oninput="loadMedicines()" />
+      <button class="btn-light" onclick="document.getElementById('searchInput').value='';loadMedicines()">Clear</button>
+    </div>
+    <div style="overflow-x:auto;max-height:520px;">
+      <table>
+        <thead>
+          <tr><th>Medicine</th><th>Expiry</th><th>Price (ETB)</th><th>Stock</th><th>Action</th></tr>
+        </thead>
+        <tbody id="medTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:16px;">
+      <h2>New Customer Transaction</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Medicine</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+          <tbody id="cartBody"><tr><td colspan="4" style="color:var(--muted);text-align:center;">Cart is empty</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="summary-box">
+        <div class="row-between"><span>Total Bill:</span><span class="total-lg"><span id="totalBill">0.00</span> ETB</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="font-size:0.8rem;font-weight:600;">Payment Method</label>
+          <select id="payMethod" onchange="toggleRefField()">
+            <option value="Cash">Cash (ETB)</option>
+            <option value="Telebirr">Telebirr</option>
+            <option value="CBE Bank Transfer">CBE Bank Transfer</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.8rem;font-weight:600;">Assistant Name</label>
+          <input type="text" id="assistantName" value="Assistant Pharmacist" />
+        </div>
+      </div>
+
+      <div id="refWrapper" class="hidden" style="margin-bottom:8px;">
+        <label style="font-size:0.8rem;font-weight:600;">Telebirr / CBE Reference (FT ID)</label>
+        <input type="text" id="txRef" placeholder="e.g. FT26352XXXX" />
+      </div>
+
+      <label style="font-size:0.8rem;font-weight:600;">Amount Paid (ETB)</label>
+      <input type="number" step="0.01" id="amountPaid" placeholder="0.00" oninput="updateChange()" />
+      <div class="quick-cash">
+        <button type="button" onclick="setExact()">Exact</button>
+        <button type="button" onclick="addCash(50)">+50</button>
+        <button type="button" onclick="addCash(100)">+100</button>
+        <button type="button" onclick="addCash(200)">+200</button>
+        <button type="button" onclick="addCash(500)">+500</button>
+        <button type="button" onclick="addCash(1000)">+1000</button>
+      </div>
+
+      <div class="row-between" style="margin:10px 0;font-weight:700;">
+        <span>Change Due:</span>
+        <span id="changeDue" style="font-size:1.1rem;color:#0f766e;">0.00 ETB</span>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-primary" style="flex:2;" onclick="saveTransaction()">Save Transaction</button>
+        <button class="btn-light" style="flex:1;" onclick="clearCart()">Clear</button>
+        <button class="btn-dark" style="flex:1;" onclick="window.print()">Print Receipt</button>
+      </div>
+    </div>
+
+    <div class="card" id="receiptArea">
+      <h2>Today's Recorded Transactions</h2>
+      <div style="overflow-x:auto;max-height:240px;">
+        <table>
+          <thead><tr><th>Receipt</th><th>Method</th><th>Sold (ETB)</th></tr></thead>
+          <tbody id="todayTxBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let staffPin = sessionStorage.getItem('kush_staff_pin') || '';
+let medicines = [];
+let cart = [];
+let scanStream = null;
+let deferredPrompt = null;
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBtn').classList.remove('hidden');
+});
+function installPWA() {
+  if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+}
+
+async function unlockStaff() {
+  const pin = document.getElementById('staffPinInput').value.trim();
+  const res = await fetch('/api/staff/verify-pin', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({pin})
+  });
+  if (!res.ok) {
+    document.getElementById('pinError').textContent = 'Incorrect PIN. Try again.';
+    return;
+  }
+  staffPin = pin;
+  sessionStorage.setItem('kush_staff_pin', pin);
+  document.getElementById('pinModal').classList.add('hidden');
+  refreshAll();
+}
+
+function apiHeaders() {
+  return {'Content-Type': 'application/json', 'X-Staff-Pin': staffPin};
+}
+
+function isExpiringSoon(dateStr) {
+  if (!dateStr) return false;
+  const exp = new Date(dateStr);
+  if (isNaN(exp)) return false;
+  const diffDays = (exp - new Date()) / (1000 * 60 * 60 * 24);
+  return diffDays <= 60;
+}
+
+async function loadMedicines() {
+  const q = document.getElementById('searchInput').value;
+  const res = await fetch('/api/medicines?q=' + encodeURIComponent(q), {headers: apiHeaders()});
+  if (res.status === 401) { document.getElementById('pinModal').classList.remove('hidden'); return; }
+  medicines = await res.json();
+  const tbody = document.getElementById('medTableBody');
+  tbody.innerHTML = medicines.map(m => {
+    const low = m.stock <= m.low_stock_threshold;
+    const exp = isExpiringSoon(m.expiry_date);
+    return `<tr>
+      <td><strong>${m.name}</strong><br><span style="color:var(--muted);font-size:0.78rem;">${m.category}${m.batch_number ? ' • #' + m.batch_number : ''}</span></td>
+      <td>${m.expiry_date || '-'} ${exp ? '<span class="tag tag-exp">EXPIRING</span>' : ''}</td>
+      <td>${m.price.toFixed(2)}</td>
+      <td>${m.stock} ${low ? '<span class="tag tag-low">LOW</span>' : ''}</td>
+      <td><button class="btn-primary" style="padding:6px 10px;font-size:0.8rem;" ${m.stock <= 0 ? 'disabled' : ''} onclick="addToCart(${m.id})">+ Add</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No medicines found</td></tr>';
+}
+
+function addToCart(id) {
+  const med = medicines.find(m => m.id === id);
+  if (!med || med.stock <= 0) return;
+  const item = cart.find(c => c.medicine_id === id);
+  if (item) {
+    if (item.quantity >= med.stock) return alert('No more stock available');
+    item.quantity++;
+  } else {
+    cart.push({medicine_id: med.id, name: med.name, price: med.price, max: med.stock, quantity: 1});
+  }
+  renderCart();
+}
+
+function updateQty(id, delta) {
+  const idx = cart.findIndex(c => c.medicine_id === id);
+  if (idx === -1) return;
+  cart[idx].quantity += delta;
+  if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+  else if (cart[idx].quantity > cart[idx].max) cart[idx].quantity = cart[idx].max;
+  renderCart();
+}
+
+function cartTotal() {
+  return cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+}
+
+function renderCart() {
+  const tbody = document.getElementById('cartBody');
+  if (!cart.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">Cart is empty</td></tr>';
+  } else {
+    tbody.innerHTML = cart.map(i => `<tr>
+      <td>${i.name}</td>
+      <td>
+        <button class="btn-light" style="padding:2px 8px;" onclick="updateQty(${i.medicine_id},-1)">-</button>
+        <strong style="margin:0 6px;">${i.quantity}</strong>
+        <button class="btn-light" style="padding:2px 8px;" onclick="updateQty(${i.medicine_id},1)">+</button>
+      </td>
+      <td>${(i.price * i.quantity).toFixed(2)}</td>
+      <td><button class="btn-danger" onclick="updateQty(${i.medicine_id},-999)">✕</button></td>
+    </tr>`).join('');
+  }
+  document.getElementById('totalBill').textContent = cartTotal().toFixed(2);
+  updateChange();
+}
+
+function toggleRefField() {
+  const m = document.getElementById('payMethod').value;
+  document.getElementById('refWrapper').classList.toggle('hidden', m === 'Cash');
+  if (m !== 'Cash' && cartTotal() > 0) setExact();
+}
+
+function setExact() {
+  document.getElementById('amountPaid').value = cartTotal().toFixed(2);
+  updateChange();
+}
+
+function addCash(amt) {
+  const cur = parseFloat(document.getElementById('amountPaid').value) || 0;
+  document.getElementById('amountPaid').value = (cur + amt).toFixed(2);
+  updateChange();
+}
+
+function updateChange() {
+  const total = cartTotal();
+  const paid = parseFloat(document.getElementById('amountPaid').value) || 0;
+  const change = Math.max(0, paid - total);
+  document.getElementById('changeDue').textContent = change.toFixed(2) + ' ETB';
+}
+
+function clearCart() {
+  cart = [];
+  document.getElementById('amountPaid').value = '';
+  document.getElementById('txRef').value = '';
+  renderCart();
+}
+
+async function saveTransaction() {
+  if (!cart.length) return alert('Add at least one medicine first.');
+  const payload = {
+    items: cart.map(c => ({medicine_id: c.medicine_id, quantity: c.quantity})),
+    payment_method: document.getElementById('payMethod').value,
+    assistant_name: document.getElementById('assistantName').value,
+    amount_tendered: parseFloat(document.getElementById('amountPaid').value) || 0,
+    transaction_ref: document.getElementById('txRef').value
+  };
+  const res = await fetch('/api/transactions', {method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload)});
+  const data = await res.json();
+  if (!res.ok) return alert(data.detail || 'Error saving sale');
+  alert(`Sale Saved!\nReceipt: ${data.receipt_number}\nTotal: ${data.total_amount.toFixed(2)} ETB\nChange Due: ${data.change_due.toFixed(2)} ETB`);
+  clearCart();
+  refreshAll();
+}
+
+async function loadSummaryAndTx() {
+  const [sumRes, txRes] = await Promise.all([
+    fetch('/api/daily-summary', {headers: apiHeaders()}),
+    fetch('/api/transactions?limit=20', {headers: apiHeaders()})
+  ]);
+  if (sumRes.ok) {
+    const s = await sumRes.json();
+    document.getElementById('todaySoldBadge').textContent = s.today_total_etb.toFixed(2);
+  }
+  if (txRes.ok) {
+    const txs = await txRes.json();
+    document.getElementById('todayTxBody').innerHTML = txs.map(t => `<tr>
+      <td><strong>${t.receipt_number}</strong><br><span style="font-size:0.75rem;color:var(--muted);">${t.items.map(i=>i.medicine_name+' x'+i.quantity).join(', ')}</span></td>
+      <td>${t.payment_method}${t.transaction_ref ? '<br><small>'+t.transaction_ref+'</small>' : ''}</td>
+      <td><strong>${t.total_amount.toFixed(2)}</strong></td>
+    </tr>`).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted);">No sales yet today</td></tr>';
+  }
+}
+
+async function startScanner() {
+  document.getElementById('scannerModal').classList.remove('hidden');
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+    const video = document.getElementById('scannerVideo');
+    video.srcObject = scanStream;
+    await video.play();
+    if ('BarcodeDetector' in window) {
+      const detector = new BarcodeDetector();
+      const loop = async () => {
+        if (!scanStream) return;
+        const codes = await detector.detect(video);
+        if (codes.length) {
+          document.getElementById('searchInput').value = codes[0].rawValue;
+          stopScanner();
+          loadMedicines();
+          return;
+        }
+        requestAnimationFrame(loop);
+      };
+      loop();
+    } else {
+      document.getElementById('scanStatus').textContent = 'Live camera active. Type batch/barcode in search if browser lacks auto-decode.';
+    }
+  } catch (err) {
+    document.getElementById('scanStatus').textContent = 'Camera permission denied or unavailable on this device.';
+  }
+}
+
+function stopScanner() {
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  document.getElementById('scannerModal').classList.add('hidden');
+}
+
+function refreshAll() { loadMedicines(); loadSummaryAndTx(); }
+
+if (staffPin) {
+  document.getElementById('pinModal').classList.add('hidden');
+  refreshAll();
+}
+</script>
+</body>
+</html>
