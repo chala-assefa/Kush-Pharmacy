@@ -188,20 +188,26 @@ function installPWA() {
 }
 
 async function unlockStaff() {
-  const pin = document.getElementById('staffPinInput').value.trim();
-  const res = await fetch('/api/staff/verify-pin', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({pin})
-  });
-  if (!res.ok) {
-    document.getElementById('pinError').textContent = 'Incorrect PIN. Try again.';
-    return;
+  const errEl = document.getElementById('pinError');
+  errEl.textContent = 'Checking PIN...';
+  try {
+    const pin = document.getElementById('staffPinInput').value.trim();
+    const res = await fetch('/api/staff/verify-pin', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({pin})
+    });
+    if (!res.ok) {
+      errEl.textContent = res.status === 401 ? 'Incorrect PIN. Try again.' : 'Server error (' + res.status + ').';
+      return;
+    }
+    staffPin = pin;
+    sessionStorage.setItem('kush_staff_pin', pin);
+    document.getElementById('pinModal').classList.add('hidden');
+    refreshAll();
+  } catch (e) {
+    errEl.textContent = 'Network error. Server may be waking up—try again in 5 seconds.';
   }
-  staffPin = pin;
-  sessionStorage.setItem('kush_staff_pin', pin);
-  document.getElementById('pinModal').classList.add('hidden');
-  refreshAll();
 }
 
 function apiHeaders() {

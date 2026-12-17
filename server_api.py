@@ -21,7 +21,7 @@ class AppSetting(Base):
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Kush Pharmacy POS", version="6.2.0")
+app = FastAPI(title="Kush Pharmacy POS", version="6.3.0")
 
 DEFAULT_ADMIN_PIN = os.getenv("PHARMACY_ADMIN_PIN", "1234")
 DEFAULT_STAFF_PIN = os.getenv("PHARMACY_STAFF_PIN", "0000")
@@ -153,15 +153,15 @@ def serve_admin_page():
 @app.post("/api/staff/verify-pin")
 def check_staff_pin(payload: PinCheckRequest, db: Session = Depends(get_db)):
     admin_pin, staff_pin = get_pins(db)
-    if payload.pin not in (staff_pin, admin_pin):
+    if payload.pin.strip() not in (staff_pin, admin_pin):
         raise HTTPException(status_code=401, detail="Incorrect Assistant PIN")
-    return {"status": "ok", "role": "admin" if payload.pin == admin_pin else "staff"}
+    return {"status": "ok", "role": "admin" if payload.pin.strip() == admin_pin else "staff"}
 
 
 @app.post("/api/admin/verify-pin")
 def check_admin_pin(payload: PinCheckRequest, db: Session = Depends(get_db)):
     admin_pin, _ = get_pins(db)
-    if payload.pin != admin_pin:
+    if payload.pin.strip() != admin_pin:
         raise HTTPException(status_code=401, detail="Incorrect Admin PIN")
     return {"status": "ok"}
 
@@ -232,15 +232,25 @@ def add_or_restock_medicine(payload: MedicineCreate, db: Session = Depends(get_d
     return med
 
 
-@app.delete("/api/admin/medicines/{medicine_id}", dependencies=[Depends(verify_admin)])
-def remove_medicine(medicine_id: int, db: Session = Depends(get_db)):
+@app.patch("/api/admin/medicines/{medicine_id}", response_model=MedicineOut, dependencies=[Depends(verify_admin)])
+def update_medicine(medicine_id: int, payload: MedicineUpdate, db: Session = Depends(get_db)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
-    db.delete(med)
+    if payload.price is not None:
+        med.price = round(payload.price, 2)
+    if payload.stock_delta is not None:
+        new_stock = med.stock + payload.stock_delta
+        if new_stock < 0:
+            raise HTTPException(status_code=400, detail="Stock cannot go below zero")
+        med.stock = new_stock
+    if payload.expiry_date is not None:
+        med.expiry_date = payload.expiry_date.strip()
+    if payload.batch_number is not None:
+        med.batch_number = payload.batch_number.strip()
     db.commit()
-    return {"status": "deleted", "id": medicine_id}
-
+    db.refresh(med)
+    return med
 
 
 @app.delete("/api/admin/medicines/{medicine_id}", dependencies=[Depends(verify_admin)])
