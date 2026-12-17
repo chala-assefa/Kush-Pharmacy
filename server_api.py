@@ -23,8 +23,8 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Kush Pharmacy POS", version="6.3.0")
 
-DEFAULT_ADMIN_PIN = os.getenv("PHARMACY_ADMIN_PIN", "1234")
-DEFAULT_STAFF_PIN = os.getenv("PHARMACY_STAFF_PIN", "0000")
+DEFAULT_ADMIN_PIN = os.getenv("PHARMACY_ADMIN_PIN", "1221")
+DEFAULT_STAFF_PIN = os.getenv("PHARMACY_STAFF_PIN", "4321")
 
 
 def get_pins(db: Session):
