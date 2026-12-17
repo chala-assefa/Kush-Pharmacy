@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <meta name="theme-color" content="#0d9488" />
   <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d9488'/%3E%3Cpath d='M26 14h12v12h12v12H38v12H26V38H14V26h12z' fill='%23fff'/%3E%3C/svg%3E" />
   <title>Kush Pharmacy — Assistant Terminal</title>
   <style>
     :root { --primary:#0d9488; --primary-dark:#0f766e; --bg:#f1f5f9; --card:#ffffff; --text:#0f172a; --muted:#64748b; --danger:#dc2626; --warn:#d97706; --border:#e2e8f0; }
@@ -332,10 +333,7 @@ async function saveTransaction() {
   const res = await fetch('/api/transactions', {method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload)});
   const data = await res.json();
   if (!res.ok) return alert(data.detail || 'Error saving sale');
-  alert('Sale Saved!
-Receipt: ' + data.receipt_number + '
-Total: ' + data.total_amount.toFixed(2) + ' ETB
-Change Due: ' + data.change_due.toFixed(2) + ' ETB');
+  alert('Sale Saved!\nReceipt: ' + data.receipt_number + '\nTotal: ' + data.total_amount.toFixed(2) + ' ETB\nChange Due: ' + data.change_due.toFixed(2) + ' ETB');
   clearCart();
   refreshAll();
 }
