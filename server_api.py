@@ -232,25 +232,15 @@ def add_or_restock_medicine(payload: MedicineCreate, db: Session = Depends(get_d
     return med
 
 
-@app.patch("/api/admin/medicines/{medicine_id}", response_model=MedicineOut, dependencies=[Depends(verify_admin)])
-def update_medicine(medicine_id: int, payload: MedicineUpdate, db: Session = Depends(get_db)):
+@app.delete("/api/admin/medicines/{medicine_id}", dependencies=[Depends(verify_admin)])
+def remove_medicine(medicine_id: int, db: Session = Depends(get_db)):
     med = db.query(Medicine).filter(Medicine.id == medicine_id).first()
     if not med:
         raise HTTPException(status_code=404, detail="Medicine not found")
-    if payload.price is not None:
-        med.price = round(payload.price, 2)
-    if payload.stock_delta is not None:
-        new_stock = med.stock + payload.stock_delta
-        if new_stock < 0:
-            raise HTTPException(status_code=400, detail="Stock cannot go below zero")
-        med.stock = new_stock
-    if payload.expiry_date is not None:
-        med.expiry_date = payload.expiry_date.strip()
-    if payload.batch_number is not None:
-        med.batch_number = payload.batch_number.strip()
+    db.delete(med)
     db.commit()
-    db.refresh(med)
-    return med
+    return {"status": "deleted", "id": medicine_id}
+
 
 
 @app.delete("/api/admin/medicines/{medicine_id}", dependencies=[Depends(verify_admin)])
