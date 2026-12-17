@@ -72,7 +72,7 @@
 <header>
   <div>
     <h1>Kush Pharmacy — Assistant Terminal</h1>
-    <div style="font-size:0.8rem;opacity:0.85;">PC & Mobile POS • ETB Currency</div>
+    <div style="font-size:0.8rem;opacity:0.85;">PC &amp; Mobile POS • ETB Currency</div>
   </div>
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
     <span class="badge">Today Sold: <span id="todaySoldBadge">0.00</span> ETB</span>
@@ -225,13 +225,13 @@ async function loadMedicines() {
   tbody.innerHTML = medicines.map(m => {
     const low = m.stock <= m.low_stock_threshold;
     const exp = isExpiringSoon(m.expiry_date);
-    return `<tr>
-      <td><strong>${m.name}</strong><br><span style="color:var(--muted);font-size:0.78rem;">${m.category}${m.batch_number ? ' • #' + m.batch_number : ''}</span></td>
-      <td>${m.expiry_date || '-'} ${exp ? '<span class="tag tag-exp">EXPIRING</span>' : ''}</td>
-      <td>${m.price.toFixed(2)}</td>
-      <td>${m.stock} ${low ? '<span class="tag tag-low">LOW</span>' : ''}</td>
-      <td><button class="btn-primary" style="padding:6px 10px;font-size:0.8rem;" ${m.stock <= 0 ? 'disabled' : ''} onclick="addToCart(${m.id})">+ Add</button></td>
-    </tr>`;
+    return '<tr>' +
+      '<td><strong>' + m.name + '</strong><br><span style="color:var(--muted);font-size:0.78rem;">' + m.category + (m.batch_number ? ' • #' + m.batch_number : '') + '</span></td>' +
+      '<td>' + (m.expiry_date || '-') + (exp ? ' <span class="tag tag-exp">EXPIRING</span>' : '') + '</td>' +
+      '<td>' + m.price.toFixed(2) + '</td>' +
+      '<td>' + m.stock + (low ? ' <span class="tag tag-low">LOW</span>' : '') + '</td>' +
+      '<td><button class="btn-primary" style="padding:6px 10px;font-size:0.8rem;" ' + (m.stock <= 0 ? 'disabled' : '') + ' onclick="addToCart(' + m.id + ')">+ Add</button></td>' +
+    '</tr>';
   }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No medicines found</td></tr>';
 }
 
@@ -266,16 +266,18 @@ function renderCart() {
   if (!cart.length) {
     tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">Cart is empty</td></tr>';
   } else {
-    tbody.innerHTML = cart.map(i => `<tr>
-      <td>${i.name}</td>
-      <td>
-        <button class="btn-light" style="padding:2px 8px;" onclick="updateQty(${i.medicine_id},-1)">-</button>
-        <strong style="margin:0 6px;">${i.quantity}</strong>
-        <button class="btn-light" style="padding:2px 8px;" onclick="updateQty(${i.medicine_id},1)">+</button>
-      </td>
-      <td>${(i.price * i.quantity).toFixed(2)}</td>
-      <td><button class="btn-danger" onclick="updateQty(${i.medicine_id},-999)">✕</button></td>
-    </tr>`).join('');
+    tbody.innerHTML = cart.map(i =>
+      '<tr>' +
+        '<td>' + i.name + '</td>' +
+        '<td>' +
+          '<button class="btn-light" style="padding:2px 8px;" onclick="updateQty(' + i.medicine_id + ',-1)">-</button>' +
+          '<strong style="margin:0 6px;">' + i.quantity + '</strong>' +
+          '<button class="btn-light" style="padding:2px 8px;" onclick="updateQty(' + i.medicine_id + ',1)">+</button>' +
+        '</td>' +
+        '<td>' + (i.price * i.quantity).toFixed(2) + '</td>' +
+        '<td><button class="btn-danger" onclick="updateQty(' + i.medicine_id + ',-999)">✕</button></td>' +
+      '</tr>'
+    ).join('');
   }
   document.getElementById('totalBill').textContent = cartTotal().toFixed(2);
   updateChange();
@@ -324,7 +326,10 @@ async function saveTransaction() {
   const res = await fetch('/api/transactions', {method: 'POST', headers: apiHeaders(), body: JSON.stringify(payload)});
   const data = await res.json();
   if (!res.ok) return alert(data.detail || 'Error saving sale');
-  alert(`Sale Saved!\nReceipt: ${data.receipt_number}\nTotal: ${data.total_amount.toFixed(2)} ETB\nChange Due: ${data.change_due.toFixed(2)} ETB`);
+  alert('Sale Saved!
+Receipt: ' + data.receipt_number + '
+Total: ' + data.total_amount.toFixed(2) + ' ETB
+Change Due: ' + data.change_due.toFixed(2) + ' ETB');
   clearCart();
   refreshAll();
 }
@@ -340,11 +345,13 @@ async function loadSummaryAndTx() {
   }
   if (txRes.ok) {
     const txs = await txRes.json();
-    document.getElementById('todayTxBody').innerHTML = txs.map(t => `<tr>
-      <td><strong>${t.receipt_number}</strong><br><span style="font-size:0.75rem;color:var(--muted);">${t.items.map(i=>i.medicine_name+' x'+i.quantity).join(', ')}</span></td>
-      <td>${t.payment_method}${t.transaction_ref ? '<br><small>'+t.transaction_ref+'</small>' : ''}</td>
-      <td><strong>${t.total_amount.toFixed(2)}</strong></td>
-    </tr>`).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted);">No sales yet today</td></tr>';
+    document.getElementById('todayTxBody').innerHTML = txs.map(t =>
+      '<tr>' +
+        '<td><strong>' + t.receipt_number + '</strong><br><span style="font-size:0.75rem;color:var(--muted);">' + t.items.map(i => i.medicine_name + ' x' + i.quantity).join(', ') + '</span></td>' +
+        '<td>' + t.payment_method + (t.transaction_ref ? '<br><small>' + t.transaction_ref + '</small>' : '') + '</td>' +
+        '<td><strong>' + t.total_amount.toFixed(2) + '</strong></td>' +
+      '</tr>'
+    ).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted);">No sales yet today</td></tr>';
   }
 }
 

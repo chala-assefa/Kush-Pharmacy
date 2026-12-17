@@ -206,3 +206,65 @@ async function loadDashboard() {
   document.getElementById('adminMedBody').innerHTML = meds.map(m =>
     '<tr>' +
       '<td><strong>' + m.name + '</strong><br><small style="color:var(--muted);">' + m.category + '</small></td>' +
+      '<td>' + (m.batch_number || '-') + '<br><small>' + (m.expiry_date || '-') + '</small></td>' +
+      '<td>' + m.price.toFixed(2) + '</td>' +
+      '<td>' + m.stock + (m.stock <= m.low_stock_threshold ? ' <span class="tag-low">LOW</span>' : '') + '</td>' +
+      '<td>' +
+        '<button class="btn-light btn-sm" onclick="adjustStock(' + m.id + ',1)">+1</button> ' +
+        '<button class="btn-light btn-sm" onclick="adjustStock(' + m.id + ',-1)">-1</button> ' +
+        '<button class="btn-danger btn-sm" onclick="deleteMed(' + m.id + ')">Delete</button>' +
+      '</td>' +
+    '</tr>'
+  ).join('');
+
+  document.getElementById('dailyBody').innerHTML = sum.daily_breakdown.map(d =>
+    '<tr>' +
+      '<td>' + d.sale_date + '</td>' +
+      '<td>' + d.transaction_count + '</td>' +
+      '<td><strong>' + d.total_sold.toFixed(2) + '</strong></td>' +
+    '</tr>'
+  ).join('');
+
+  document.getElementById('allTxBody').innerHTML = txs.map(t =>
+    '<tr>' +
+      '<td><strong>' + t.receipt_number + '</strong></td>' +
+      '<td>' + t.sale_date + '</td>' +
+      '<td>' + t.assistant_name + '</td>' +
+      '<td>' + t.payment_method + (t.transaction_ref ? ' (' + t.transaction_ref + ')' : '') + '</td>' +
+      '<td><strong>' + t.total_amount.toFixed(2) + '</strong></td>' +
+    '</tr>'
+  ).join('');
+}
+
+async function addMedicine() {
+  const payload = {
+    name: document.getElementById('mName').value,
+    category: document.getElementById('mCat').value || 'General',
+    batch_number: document.getElementById('mBatch').value,
+    expiry_date: document.getElementById('mExp').value,
+    low_stock_threshold: parseInt(document.getElementById('mLow').value) || 10,
+    price: parseFloat(document.getElementById('mPrice').value),
+    stock: parseInt(document.getElementById('mStock').value)
+  };
+  if (!payload.name || !payload.price || isNaN(payload.stock)) return alert('Fill Name, Price, and Quantity.');
+  const res = await fetch('/api/admin/medicines', {method: 'POST', headers: headers(), body: JSON.stringify(payload)});
+  if (!res.ok) return alert('Failed to add medicine');
+  ['mName','mCat','mBatch','mExp','mPrice','mStock'].forEach(id => document.getElementById(id).value = '');
+  loadDashboard();
+}
+
+async function adjustStock(id, delta) {
+  await fetch('/api/admin/medicines/' + id, {method: 'PATCH', headers: headers(), body: JSON.stringify({stock_delta: delta})});
+  loadDashboard();
+}
+
+async function deleteMed(id) {
+  if (!confirm('Remove this medicine?')) return;
+  await fetch('/api/admin/medicines/' + id, {method: 'DELETE', headers: headers()});
+  loadDashboard();
+}
+
+if (adminPin) { document.getElementById('adminLock').classList.add('hidden'); loadDashboard(); }
+</script>
+</body>
+</html>
